@@ -1,0 +1,47 @@
+name: Test on merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps
+      - run: npx playwright test example1.spec.ts
+
+  notify:
+    if: always() && github.event.pull_request.merged == true
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send test result
+        env:
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "WEBHOOK_URL secret is not configured" >&2
+            exit 1
+          fi
+          if [ "$TEST_RESULT" = "success" ]; then
+            message=success
+          else
+            message=failure
+          fi
+          curl --fail-with-body --silent --show-error \
+            --header "Content-Type: text/plain" \
+            --data-binary "$message" \
+            "$WEBHOOK_URL"
