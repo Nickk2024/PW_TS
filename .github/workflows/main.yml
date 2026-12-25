@@ -1,6 +1,7 @@
 name: Test on merge
 
 on:
+  workflow_dispatch:
   pull_request:
     types: [closed]
     branches: [main]
@@ -10,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    if: github.event.pull_request.merged == true
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +24,7 @@ jobs:
       - run: npx playwright test example1.spec.ts
 
   notify:
-    if: always() && github.event.pull_request.merged == true
+    if: always() && (github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true)
     needs: test
     runs-on: ubuntu-latest
     steps:
